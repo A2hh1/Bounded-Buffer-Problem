@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bounded Buffer Simulation</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+      background: #f4f4f4;
+    }
+    .controls {
+      padding: 20px;
+      background: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .controls input {
+      width: 60px;
+      margin: 0 10px;
+    }
+    #canvas-area {
+      position: relative;
+      width: 600px;
+      height: 600px;
+      margin: 30px auto;
+      background: white;
+      border: 2px solid #ccc;
+      border-radius: 10px;
+    }
+    .circle {
+      position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+    .producer { background: #3498db; width: 40px; height: 40px; }
+    .consumer { background: #e74c3c; width: 40px; height: 40px; }
+    .buffer {
+      background: #f39c12;
+      width: 100px;
+      height: 100px;
+      top: 250px;
+      left: 250px;
+      z-index: 1;
+      border: 2px solid #ccc;
+      border-radius: 10px;
+      transition: border 0.1s ease;
+    }
+    .buffer.full {
+      border: 4px dashed #e74c3c;
+    }
+    .item {
+      background: #2ecc71;
+      width: 20px;
+      height: 20px;
+      position: absolute;
+      border-radius: 50%;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="controls">
+    Buffer: <input type="number" id="bufferSize" value="5" />
+    Producers: <input type="number" id="producers" value="2" />
+    Consumers: <input type="number" id="consumers" value="2" />
+    Items/Producer: <input type="number" id="itemsPerProducer" value="3" />
+    <button onclick="startSimulation()">Start</button>
+  </div>
+
+  <div id="canvas-area">
+    <div class="circle buffer">Buffer</div>
+  </div>
+
+  <script>
+    function createCircle(className, label, x, y) {
+      const el = document.createElement("div");
+      el.className = `circle ${className}`;
+      el.style.left = `${x - 20}px`;
+      el.style.top = `${y - 20}px`;
+      el.innerText = label;
+      document.getElementById("canvas-area").appendChild(el);
+    }
+
+    function animateItem(fromX, fromY, toX, toY) {
+      const item = document.createElement("div");
+      item.className = "item";
+      item.style.left = `${fromX - 10}px`;
+      item.style.top = `${fromY - 10}px`;
+      document.getElementById("canvas-area").appendChild(item);
+
+      let steps = 100;
+      let step = 0;
+
+      function move() {
+        if (step >= steps) {
+          item.remove();
+          return;
+        }
+        let x = fromX + ((toX - fromX) * step) / steps;
+        let y = fromY + ((toY - fromY) * step) / steps;
+        item.style.left = `${x - 10}px`;
+        item.style.top = `${y - 10}px`;
+        step++;
+        requestAnimationFrame(move);
+      }
+      move();
+    }
+
+    function startSimulation() {
+      const canvas = document.getElementById("canvas-area");
+      canvas.innerHTML = '<div class="circle buffer">Buffer</div>';
+
+      const bufferSize = parseInt(document.getElementById("bufferSize").value);
+      const producers = parseInt(document.getElementById("producers").value);
+      const consumers = parseInt(document.getElementById("consumers").value);
+      const itemsPerProducer = parseInt(document.getElementById("itemsPerProducer").value);
+
+      const centerX = 300;
+      const centerY = 300;
+      const radius = 220;
+
+      let positions = [];
+      const total = producers + consumers;
+      for (let i = 0; i < total; i++) {
+        const angle = (i * 2 * Math.PI) / total;
+        const x = centerX + radius * Math.cos(angle);
+        const y = centerY + radius * Math.sin(angle);
+        positions.push({ x, y });
+      }
+
+      for (let i = 0; i < producers; i++) {
+        createCircle("producer", `P${i + 1}`, positions[i].x, positions[i].y);
+      }
+      for (let i = 0; i < consumers; i++) {
+        createCircle("consumer", `C${i + 1}`, positions[producers + i].x, positions[producers + i].y);
+      }
+
+      let buffer = [];
+      let prodIndex = 0;
+      let consIndex = 0;
+      let totalItems = producers * itemsPerProducer;
+      let produced = 0;
+      let consumed = 0;
+
+      // Function to update the buffer's border when it's full
+      function updateBufferBorder() {
+        const bufferElement = document.querySelector(".buffer");
+        if (buffer.length >= bufferSize) {
+          bufferElement.classList.add("full"); // Add dashed border
+        } else {
+          bufferElement.classList.remove("full"); // Remove dashed border
+        }
+      }
+
+      function produce() {
+        if (produced >= totalItems) return;
+        if (buffer.length < bufferSize) {
+          const x = positions[prodIndex].x;
+          const y = positions[prodIndex].y;
+          animateItem(x, y, centerX, centerY); // Move item to buffer
+          buffer.push(`Item from P${prodIndex + 1}`);
+          produced++;
+          prodIndex = (prodIndex + 1) % producers;
+          updateBufferBorder(); // Update border when item is added
+        }
+        setTimeout(produce, 1500);
+      }
+
+      function consume() {
+        if (consumed >= totalItems) return;
+        if (buffer.length > 0) {
+          const x = positions[producers + consIndex].x;
+          const y = positions[producers + consIndex].y;
+          animateItem(centerX, centerY, x, y); // Move item to consumer
+          buffer.shift();
+          consumed++;
+          consIndex = (consIndex + 1) % consumers;
+          updateBufferBorder(); // Update border when item is removed
+        }
+        setTimeout(consume, 1700);
+      }
+
+      produce();
+      consume();
+    }
+  </script>
+</body>
+</html>
